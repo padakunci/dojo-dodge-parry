@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trailer — Dojo Dodge &amp; Parry</title>
+  <style>
+    :root {
+      --bg: #090c14;
+      --panel: #151b28;
+      --border: #28334a;
+      --text: #e8edf7;
+      --muted: #8e9bb5;
+      --cyan: #38bdf8;
+      --gold: #fbbf24;
+      --red: #ff3b4e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #182034 0%, var(--bg) 70%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      gap: 14px;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .header h1 {
+      font-size: 1.05rem;
+      letter-spacing: 0.1em;
+      color: var(--gold);
+    }
+    .stage {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #070a10;
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.6);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+    }
+    .play-cover {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 11, 18, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+      padding: 20px;
+    }
+    .play-cover.hidden { display: none; }
+    .play-cover h2 {
+      font-size: 2rem;
+      letter-spacing: 0.12em;
+    }
+    .play-cover p {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .controls {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+    .btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: #fff;
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0b0e17;
+    }
+    .btn-secondary {
+      background: #232c41;
+      color: var(--text);
+      border: 1px solid #394766;
+    }
+    .status {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      background: #101522;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--cyan), var(--gold));
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <h1>GAME OVERVIEW TRAILER &bull; DOJO DODGE &amp; PARRY (16 SEC)</h1>
+      <a class="btn btn-secondary" href="index.html">← Back to Game</a>
+    </div>
+
+    <div class="stage">
+      <canvas id="trailerCanvas" width="960" height="540"></canvas>
+      <div id="playCover" class="play-cover">
+        <h2>DOJO DODGE &amp; PARRY</h2>
+        <p>A 16-second overview explaining how the game works, its two modes, and its training mechanics.</p>
+        <div class="btn-group">
+          <button id="btnPlay" class="btn btn-primary" type="button">▶ Play Overview</button>
+          <button id="btnRecord" class="btn btn-gold" type="button">⬇ Record &amp; Download Video (.webm)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-track">
+      <div id="progressFill" class="progress-fill"></div>
+    </div>
+
+    <div class="controls">
+      <div class="btn-group">
+        <button id="btnReplay" class="btn btn-secondary" type="button">↻ Replay</button>
+        <button id="btnExport" class="btn btn-gold" type="button">⬇ Download Video (.webm)</button>
+        <a class="btn btn-primary" href="index.html">⚔ Play Now</a>
+      </div>
+      <span id="statusText" class="status">Ready to play (16.5 seconds)</span>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('trailerCanvas');
+      const ctx = canvas.getContext('2d');
+      const playCover = document.getElementById('playCover');
+      const progressFill = document.getElementById('progressFill');
+      const statusText = document.getElementById('statusText');
+      const btnPlay = document.getElementById('btnPlay');
+      const btnRecord = document.getElementById('btnRecord');
+      const btnReplay = document.getElementById('btnReplay');
+      const btnExport = document.getElementById('btnExport');
+
+      const W = canvas.width;
+      const H = canvas.height;
+      const DURATION = 16.5;
+
+      // Audio synthesizer with optional MediaStream destination for video export
+      let audioCtx = null;
+      let audioDest = null;
+
+      function initAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+          audioDest = audioCtx.createMediaStreamDestination();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      }
+
+      function connectOut(node) {
+        node.connect(audioCtx.destination);
+        if (audioDest) node.connect(audioDest);
+      }
+
+      function playTaiko(freq = 92, gainVal = 0.35, dur = 0.28) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * 1.4, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.55, now + dur);
+        g.gain.setValueAtTime(gainVal, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(g);
+        connectOut(g);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+
+      function playSwordClang() {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const noiseLen = Math.floor(audioCtx.sampleRate * 0.08);
+        const buf = audioCtx.createBuffer(1, noiseLen, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < noiseLen; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (noiseLen * 0.22));
+        }
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const filt = audioCtx.createBiquadFilter();
+        filt.type = 'bandpass';
+        filt.frequency.setValueAtTime(3400, now);
+        filt.Q.setValueAtTime(1.8, now);
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(0.45, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        src.connect(filt);
+        filt.connect(ng);
+        connectOut(ng);
+        src.start(now);
+
+        const partials = [
+          { f: 1780, d: 0.36, g: 0.14, t: 'triangle' },
+          { f: 2690, d: 0.44, g: 0.12, t: 'sine' },
+          { f: 3840, d: 0.32, g: 0.10, t: 'sine' },
+          { f: 5210, d: 0.24, g: 0.07, t: 'sine' },
+        ];
+        for (const p of partials) {
+          const osc = audioCtx.createOscillator();
+          const amp = audioCtx.createGain();
+          osc.type = p.t;
+          osc.frequency.setValueAtTime(p.f, now);
+          osc.frequency.exponentialRampToValueAtTime(p.f * 0.985, now + p.d);
+          amp.gain.setValueAtTime(0.001, now);
+          amp.gain.linearRampToValueAtTime(p.g, now + 0.003);
+          amp.gain.exponentialRampToValueAtTime(0.001, now + p.d);
+          osc.connect(amp);
+          connectOut(amp);
+          osc.start(now);
+          osc.stop(now + p.d);
+        }
+      }
+
+      function playWhoosh() {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.16);
+        g.gain.setValueAtTime(0.18, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(g);
+        connectOut(g);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      }
+
+      function playChime(freq = 880) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.45, now + 0.12);
+        g.gain.setValueAtTime(0.14, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(g);
+        connectOut(g);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      }
+
+      // Crisp 16-bit Pixel-Art Offscreen Renderer (same style as the game!)
+      const PX = 88;
+      const pxCanvas = document.createElement('canvas');
+      pxCanvas.width = PX;
+      pxCanvas.height = PX;
+      const pxCtx = pxCanvas.getContext('2d', { willReadFrequently: true });
+      const pxImg = pxCtx.createImageData(PX, PX);
+      const pxBuf = pxImg.data;
+      const hexCache = {};
+
+      function hexRgb(h) {
+        if (hexCache[h]) return hexCache[h];
+        const n = parseInt(h.slice(1), 16);
+        return (hexCache[h] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]);
+      }
+      function pxClear() { pxBuf.fill(0); }
+      function pxSet(x, y, h) {
+        const ix = Math.round(x), iy = Math.round(y);
+        if (ix < 1 || ix >= PX - 1 || iy < 1 || iy >= PX - 1) return;
+        const [r, g, b] = hexRgb(h);
+        const i = (iy * PX + ix) * 4;
+        pxBuf[i] = r; pxBuf[i + 1] = g; pxBuf[i + 2] = b; pxBuf[i + 3] = 255;
+      }
+      function pxRect(x, y, w, h, col) {
+        for (let py = Math.round(y); py < Math.round(y + h); py++)
+          for (let px = Math.round(x); px < Math.round(x + w); px++) pxSet(px, py, col);
+      }
+      function pxEllipse(cx, cy, rx, ry, col) {
+        for (let py = Math.floor(cy - ry); py <= Math.ceil(cy + ry); py++)
+          for (let px = Math.floor(cx - rx); px <= Math.ceil(cx + rx); px++) {
+            const dx = (px - cx) / Math.max(0.5, rx), dy = (py - cy) / Math.max(0.5, ry);
+            if (dx * dx + dy * dy <= 1) pxSet(px, py, col);
+          }
+      }
+      function pxLine(x0, y0, x1, y1, rad, col) {
+        const st = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.4));
+        for (let i = 0; i <= st; i++) {
+          const t = i / st;
+          if (rad <= 0.6) pxSet(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, col);
+          else pxEllipse(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, rad, rad, col);
+        }
+      }
+      function pxPoly(pts, col) {
+        let minY = PX, maxY = 0;
+        for (const p of pts) { if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1]; }
+        for (let y = Math.max(1, Math.floor(minY)); y <= Math.min(PX - 2, Math.ceil(maxY)); y++) {
+          const nodes = [];
+          let j = pts.length - 1;
+          for (let i = 0; i < pts.length; i++) {
+            const yi = pts[i][1], yj = pts[j][1];
+            if ((yi < y && yj >= y) || (yj < y && yi >= y))
+              nodes.push(pts[i][0] + ((y - yi) / (yj - yi)) * (pts[j][0] - pts[i][0]));
+            j = i;
+          }
+          nodes.sort((a, b) => a - b);
+          for (let i = 0; i < nodes.length - 1; i += 2)
+            for (let x = Math.round(nodes[i]); x <= Math.round(nodes[i + 1]); x++) pxSet(x, y, col);
+        }
+      }
+      function pxOutline(hex = '#090c14') {
+        const [r, g, b] = hexRgb(hex);
+        const a = new Uint8Array(PX * PX);
+        for (let i = 0; i < PX * PX; i++) a[i] = pxBuf[i * 4 + 3];
+        for (let y = 1; y < PX - 1; y++)
+          for (let x = 1; x < PX - 1; x++) {
+            const i = y * PX + x;
+            if (a[i] === 0 && (a[i - 1] || a[i + 1] || a[i - PX] || a[i + PX])) {
+              const idx = i * 4;
+              pxBuf[idx] = r; pxBuf[idx + 1] = g; pxBuf[idx + 2] = b; pxBuf[idx + 3] = 255;
+            }
+          }
+      }
+
+      const P_POSES = {
+        idle: { hipX: 44, hipY: 54, torsoX: 44, torsoY: 36, headX: 45, headY: 22, lFootX: 34, lFootY: 80, lKneeX: 36, lKneeY: 67, rFootX: 54, rFootY: 80, rKneeX: 52, rKneeY: 67, lShX: 34, lShY: 34, lElbX: 29, lElbY: 44, lHandX: 33, lHandY: 51, rShX: 54, rShY: 34, rElbX: 59, rElbY: 43, rHandX: 60, rHandY: 50, bladeTipX: 80, bladeTipY: 62, haoriFlare: 0 },
+        parry: { hipX: 44, hipY: 56, torsoX: 47, torsoY: 37, headX: 48, headY: 24, lFootX: 28, lFootY: 80, lKneeX: 33, lKneeY: 67, rFootX: 60, rFootY: 80, rKneeX: 56, rKneeY: 67, lShX: 37, lShY: 35, lElbX: 43, lElbY: 28, lHandX: 52, lHandY: 25, rShX: 56, rShY: 34, rElbX: 62, rElbY: 29, rHandX: 57, rHandY: 24, bladeTipX: 81, bladeTipY: 44, haoriFlare: 6 },
+        dodge: { hipX: 39, hipY: 59, torsoX: 34, torsoY: 42, headX: 31, headY: 29, lFootX: 24, lFootY: 80, lKneeX: 25, lKneeY: 68, rFootX: 64, rFootY: 80, rKneeX: 53, rKneeY: 68, lShX: 26, lShY: 41, lElbX: 23, lElbY: 50, lHandX: 30, lHandY: 54, rShX: 44, rShY: 39, rElbX: 54, rElbY: 45, rHandX: 61, rHandY: 48, bladeTipX: 82, bladeTipY: 55, haoriFlare: 12 },
+      };
+
+      const E_POSES = {
+        idle: { hipX: 44, hipY: 53, torsoX: 44, torsoY: 35, headX: 44, headY: 22, lFootX: 33, lFootY: 80, lKneeX: 35, lKneeY: 66, rFootX: 55, rFootY: 80, rKneeX: 53, rKneeY: 66, lShX: 33, lShY: 34, lElbX: 29, lElbY: 44, lHandX: 41, lHandY: 46, rShX: 55, rShY: 34, rElbX: 58, rElbY: 43, rHandX: 46, rHandY: 43, bladeTipX: 68, bladeTipY: 16, haoriFlare: 4 },
+        overhead: { hipX: 45, hipY: 53, torsoX: 46, torsoY: 34, headX: 46, headY: 22, lFootX: 31, lFootY: 80, lKneeX: 35, lKneeY: 66, rFootX: 59, rFootY: 80, rKneeX: 55, rKneeY: 66, lShX: 35, lShY: 33, lElbX: 38, lElbY: 20, lHandX: 46, lHandY: 13, rShX: 57, rShY: 32, rElbX: 60, rElbY: 19, rHandX: 51, rHandY: 14, bladeTipX: 58, bladeTipY: 2, haoriFlare: 6 },
+        cleave: { hipX: 41, hipY: 57, torsoX: 38, torsoY: 39, headX: 38, headY: 26, lFootX: 25, lFootY: 80, lKneeX: 30, lKneeY: 68, rFootX: 61, rFootY: 80, rKneeX: 56, rKneeY: 68, lShX: 28, lShY: 38, lElbX: 26, lElbY: 49, lHandX: 30, lHandY: 56, rShX: 49, rShY: 37, rElbX: 42, rElbY: 48, rHandX: 34, rHandY: 54, bladeTipX: 7, bladeTipY: 73, haoriFlare: 14 },
+        crouch: { hipX: 48, hipY: 62, torsoX: 50, torsoY: 46, headX: 48, headY: 34, lFootX: 28, lFootY: 80, lKneeX: 33, lKneeY: 70, rFootX: 66, rFootY: 80, rKneeX: 62, rKneeY: 70, lShX: 39, lShY: 45, lElbX: 46, lElbY: 54, lHandX: 58, lHandY: 54, rShX: 60, rShY: 45, rElbX: 68, rElbY: 53, rHandX: 64, rHandY: 53, bladeTipX: 84, bladeTipY: 49, haoriFlare: 12 },
+        thrust: { hipX: 38, hipY: 61, torsoX: 33, torsoY: 46, headX: 32, headY: 34, lFootX: 20, lFootY: 80, lKneeX: 24, lKneeY: 70, rFootX: 66, rFootY: 80, rKneeX: 56, rKneeY: 70, lShX: 25, lShY: 45, lElbX: 22, lElbY: 52, lHandX: 25, lHandY: 50, rShX: 44, rShY: 44, rElbX: 34, rElbY: 50, rHandX: 28, rHandY: 50, bladeTipX: 3, bladeTipY: 49, haoriFlare: 16 },
+        stunned: { hipX: 44, hipY: 54, torsoX: 46, torsoY: 35, headX: 48, headY: 22, lFootX: 33, lFootY: 80, lKneeX: 35, lKneeY: 66, rFootX: 55, rFootY: 80, rKneeX: 53, rKneeY: 66, lShX: 35, lShY: 34, lElbX: 23, lElbY: 32, lHandX: 17, lHandY: 38, rShX: 57, rShY: 33, rElbX: 67, rElbY: 30, rHandX: 72, rHandY: 36, bladeTipX: 83, bladeTipY: 18, haoriFlare: 6 },
+      };
+
+      function mix(a, b, t) {
+        const r = {};
+        const c = Math.max(0, Math.min(1, t));
+        for (const k of Object.keys(b)) r[k] = a[k] + (b[k] - a[k]) * c;
+        return r;
+      }
+
+      function drawEnemyPixel(x, y, scale, r, signalColor = null, t = 0) {
+        const bob = Math.sin(t * 5) * 1;
+        pxClear();
+        const fl = r.haoriFlare;
+        pxPoly([[r.hipX - 11, r.hipY - 4 + bob], [r.hipX + 11, r.hipY - 4 + bob], [r.hipX + 18 + fl, r.hipY + 14 + bob], [r.hipX - 18 - fl, r.hipY + 14 + bob]], '#1a141b');
+        pxPoly([[r.hipX - 10, r.hipY - 2 + bob], [r.hipX - 1, r.hipY - 2 + bob], [r.lKneeX + 5, r.lKneeY], [r.lKneeX - 6, r.lKneeY]], '#202633');
+        pxLine(r.lKneeX, r.lKneeY, r.lFootX, r.lFootY - 2, 2.5, '#334155');
+        pxRect(r.lFootX - 4, r.lFootY - 2, 7, 3, '#a16207');
+        pxPoly([[r.hipX + 1, r.hipY - 2 + bob], [r.hipX + 10, r.hipY - 2 + bob], [r.rKneeX + 6, r.rKneeY], [r.rKneeX - 5, r.rKneeY]], '#181d27');
+        pxLine(r.rKneeX, r.rKneeY, r.rFootX, r.rFootY - 2, 2.5, '#273244');
+        pxRect(r.rFootX - 3, r.rFootY - 2, 7, 3, '#a16207');
+        pxPoly([[r.lShX, r.lShY + bob], [r.rShX, r.rShY + bob], [r.hipX + 9, r.hipY + bob], [r.hipX - 9, r.hipY + bob]], '#2b2029');
+        pxLine(r.torsoX - 5, r.torsoY - 3 + bob, r.torsoX, r.torsoY + 8 + bob, 1.3, '#be123c');
+        pxLine(r.torsoX + 5, r.torsoY - 3 + bob, r.torsoX, r.torsoY + 8 + bob, 1.3, '#e11d48');
+        pxRect(r.hipX - 10, r.hipY - 5 + bob, 20, 4, '#be123c');
+        pxRect(r.lShX - 5, r.lShY - 1 + bob, 7, 9, '#3f3f46');
+        pxRect(r.rShX - 2, r.rShY - 1 + bob, 7, 9, '#27272a');
+        pxEllipse(r.headX, r.headY + 2 + bob, 5.5, 6, '#1c1917');
+        pxPoly([[r.headX - 5, r.headY + 2 + bob], [r.headX + 5, r.headY + 2 + bob], [r.headX + 3, r.headY + 8 + bob], [r.headX - 3, r.headY + 8 + bob]], '#9f1239');
+        pxRect(r.headX - 4, r.headY + bob, 2, 1.2, signalColor || '#ff3b4e');
+        pxRect(r.headX + 2, r.headY + bob, 2, 1.2, signalColor || '#ff3b4e');
+        pxPoly([[r.headX, r.headY - 11 + bob], [r.headX + 18, r.headY - 1 + bob], [r.headX, r.headY + 1 + bob], [r.headX - 18, r.headY - 1 + bob]], '#6b4f35');
+        pxPoly([[r.headX, r.headY - 11 + bob], [r.headX - 1, r.headY + bob], [r.headX - 16, r.headY - 1 + bob]], '#8c6947');
+        pxLine(r.lShX, r.lShY + 2 + bob, r.lElbX, r.lElbY + bob, 2.4, '#2b2029');
+        pxLine(r.lElbX, r.lElbY + bob, r.lHandX, r.lHandY + bob, 2.0, '#334155');
+        pxEllipse(r.rHandX, r.rHandY + bob, 2.2, 2.2, '#f59e0b');
+        pxLine(r.rHandX, r.rHandY + bob, r.bladeTipX, r.bladeTipY + bob, 1.5, signalColor || '#e2e8f0');
+        pxLine(r.rShX, r.rShY + 2 + bob, r.rElbX, r.rElbY + bob, 2.4, '#241a22');
+        pxLine(r.rElbX, r.rElbY + bob, r.rHandX, r.rHandY + bob, 2.0, '#334155');
+        pxOutline('#090c14');
+        pxCtx.putImageData(pxImg, 0, 0);
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = 'rgba(0,0,0,0.48)';
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 54, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (signalColor) { ctx.shadowColor = signalColor; ctx.shadowBlur = 22; }
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(pxCanvas, -120, -220, 240, 240);
+        ctx.imageSmoothingEnabled = true;
+        ctx.restore();
+      }
+
+      function drawPlayerPixel(x, y, scale, r, { alpha = 1, tint = null, parryArc = false, t = 0 } = {}) {
+        const bob = tint ? 0 : Math.sin(t * 4.5) * 1;
+        pxClear();
+        const hb = tint || '#1e3a5f', hd = tint || '#12243d', hl = tint || '#315a8f';
+        const kb = tint || '#263142', kd = tint || '#18202c';
+        const ac = tint || '#38bdf8', ad = tint || '#0284c7';
+        pxLine(r.rHandX, r.rHandY + bob, r.bladeTipX, r.bladeTipY + bob, 1.4, tint || '#ffffff');
+        pxPoly([[r.hipX - 10, r.hipY - 2 + bob], [r.hipX, r.hipY - 2 + bob], [r.lKneeX + 5, r.lKneeY + 4], [r.lKneeX - 6, r.lKneeY + 4]], kb);
+        pxPoly([[r.lKneeX - 6, r.lKneeY + 2], [r.lKneeX + 5, r.lKneeY + 2], [r.lFootX + 5, r.lFootY - 4], [r.lFootX - 6, r.lFootY - 4]], kb);
+        pxRect(r.lFootX - 4, r.lFootY - 2, 7, 3, tint || '#92400e');
+        pxPoly([[r.hipX, r.hipY - 2 + bob], [r.hipX + 10, r.hipY - 2 + bob], [r.rKneeX + 6, r.rKneeY + 4], [r.rKneeX - 5, r.rKneeY + 4]], kd);
+        pxPoly([[r.rKneeX - 5, r.rKneeY + 2], [r.rKneeX + 6, r.rKneeY + 2], [r.rFootX + 6, r.rFootY - 4], [r.rFootX - 5, r.rFootY - 4]], kd);
+        pxRect(r.rFootX - 3, r.rFootY - 2, 7, 3, tint || '#78350f');
+        pxLine(r.hipX - 6, r.hipY - 1 + bob, r.hipX - 21, r.hipY + 13 + bob, 1.4, tint || '#0f172a');
+        pxPoly([[r.lShX, r.lShY + bob], [r.rShX, r.rShY + bob], [r.hipX + 11, r.hipY + 5 + bob], [r.hipX - 11, r.hipY + 5 + bob]], hb);
+        pxPoly([[r.lShX + 1, r.lShY + 1 + bob], [r.torsoX - 1, r.torsoY - 2 + bob], [r.hipX - 2, r.hipY - 3 + bob], [r.lShX + 2, r.lShY + 11 + bob]], hl);
+        pxRect(r.hipX - 10, r.hipY - 5 + bob, 20, 4, ad);
+        pxRect(r.hipX - 9, r.hipY - 4 + bob, 18, 2, ac);
+        pxLine(r.lShX, r.lShY + 2 + bob, r.lElbX, r.lElbY + bob, 3.2, hb);
+        pxLine(r.lElbX, r.lElbY + bob, r.lHandX, r.lHandY + bob, 1.9, tint || '#1e293b');
+        pxLine(r.rShX, r.rShY + 2 + bob, r.rElbX, r.rElbY + bob, 3.2, hd);
+        pxLine(r.rElbX, r.rElbY + bob, r.rHandX, r.rHandY + bob, 1.9, tint || '#1e293b');
+        pxEllipse(r.rHandX + 1, r.rHandY + bob, 1.7, 1.7, tint || '#f59e0b');
+        pxEllipse(r.headX, r.headY + bob, 6.2, 6.2, tint || '#111827');
+        pxRect(r.headX - 6, r.headY - 1 + bob, 12, 2.5, ac);
+        const sw = Math.sin(t * 9) * 3;
+        pxLine(r.headX - 1, r.headY + bob, r.headX - 11 + sw, r.headY + 4 + bob, 1.2, ac);
+        pxOutline(tint ? '#0ea5e9' : '#090c14');
+        pxCtx.putImageData(pxImg, 0, 0);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        if (!tint) {
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.beginPath();
+          ctx.ellipse(0, 4, 52, 13, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(pxCanvas, -102, -188, 204, 204);
+        ctx.imageSmoothingEnabled = true;
+        if (parryArc) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.shadowColor = '#ffffff';
+          ctx.shadowBlur = 22;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(32, -104, 54, -1.65, -0.2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawLightFlare(cx, cy, color, rgb, s = 1) {
+        ctx.save();
+        const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 68 * s);
+        g.addColorStop(0, `rgba(${rgb}, 0.98)`);
+        g.addColorStop(0.4, `rgba(${rgb}, 0.45)`);
+        g.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 68 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 26;
+        const L = 42 * s, T = 5 * s;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - L); ctx.lineTo(cx + T, cy - T); ctx.lineTo(cx + L, cy);
+        ctx.lineTo(cx + T, cy + T); ctx.lineTo(cx, cy + L); ctx.lineTo(cx - T, cy + T);
+        ctx.lineTo(cx - L, cy); ctx.lineTo(cx - T, cy - T); ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawTPBackground() {
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, '#0a0e18');
+        grad.addColorStop(0.45, '#182135');
+        grad.addColorStop(1, '#101522');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+        // Back wall & moon
+        ctx.fillStyle = '#1e2840';
+        ctx.fillRect(W * 0.35, H * 0.14, W * 0.3, H * 0.32);
+        ctx.fillStyle = 'rgba(248, 251, 255, 0.08)';
+        ctx.beginPath();
+        ctx.arc(W * 0.5, H * 0.3, 62, 0, Math.PI * 2);
+        ctx.fill();
+        // Perspective floor lines
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 1.5;
+        for (let i = -4; i <= 4; i++) {
+          ctx.beginPath();
+          ctx.moveTo(W * 0.5 + i * 38, H * 0.46);
+          ctx.lineTo(W * 0.5 + i * 195, H);
+          ctx.stroke();
+        }
+        for (let y = H * 0.5; y < H; y += 44) {
+          ctx.beginPath();
+          ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+      }
+
+      function drawIsoBackground() {
+        const bg = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, W * 0.65);
+        bg.addColorStop(0, '#1c263b');
+        bg.addColorStop(1, '#080b12');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#1d2639';
+        ctx.strokeStyle = '#3b4a66';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.5, H * 0.16);
+        ctx.lineTo(W * 0.88, H * 0.54);
+        ctx.lineTo(W * 0.5, H * 0.90);
+        ctx.lineTo(W * 0.12, H * 0.54);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(248, 251, 255, 0.12)';
+        ctx.beginPath();
+        ctx.ellipse(W * 0.5, H * 0.54, 92, 46, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Particles & triggered sound cue tracker
+      let particles = [];
+      let firedCues = new Set();
+      let playing = false;
+      let t = 0;
+      let lastTs = performance.now();
+      let recorder = null;
+      let recChunks = [];
+
+      function cue(id, timeTarget, fn) {
+        if (t >= timeTarget && !firedCues.has(id)) {
+          firedCues.add(id);
+          fn();
+        }
+      }
+
+      function burst(x, y, col, count = 24) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 110 + Math.random() * 280;
+          particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, col, s: 3 + Math.random() * 5, life: 0.45, max: 0.45 });
+        }
+      }
+
+      function drawLetterbox(label = '') {
+        ctx.fillStyle = '#05070c';
+        ctx.fillRect(0, 0, W, 42);
+        ctx.fillRect(0, H - 42, W, 42);
+        if (label) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '800 13px Segoe UI, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(label, 24, 26);
+        }
+      }
+
+      function renderTrailer(dt) {
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 460 * dt; p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // Audio cues synchronized to trailer timeline
+        if (playing) {
+          cue('t0', 0.15, () => playTaiko(85, 0.36, 0.35));
+          cue('t1', 0.9, () => playSwordClang());
+          cue('t2', 2.8, () => playTaiko(100, 0.25, 0.22));
+          cue('t3', 3.65, () => playChime(920));
+          cue('t4', 4.1, () => { playSwordClang(); burst(W * 0.46, H * 0.48, '#fbbf24', 28); burst(W * 0.46, H * 0.48, '#ffffff', 20); });
+          cue('t5', 5.55, () => playChime(230));
+          cue('t6', 6.0, () => { playWhoosh(); burst(W * 0.26, H * 0.65, '#38bdf8', 22); });
+          cue('t7', 7.3, () => playTaiko(95, 0.28, 0.24));
+          cue('t8', 8.7, () => { playSwordClang(); burst(W * 0.48, H * 0.52, '#ffffff', 26); burst(W * 0.48, H * 0.52, '#fbbf24', 18); });
+          cue('t9', 10.6, () => { playWhoosh(); burst(W * 0.28, H * 0.6, '#38bdf8', 22); });
+          cue('t10', 11.9, () => playTaiko(110, 0.26, 0.25));
+          cue('t11', 14.3, () => { playTaiko(80, 0.38, 0.4); playSwordClang(); });
+        }
+
+        // SCENE 1: OPENING TITLE (0 - 2.8s)
+        if (t < 2.8) {
+          drawTPBackground();
+          drawEnemyPixel(W * 0.54, H * 0.62, 0.85, E_POSES.idle, null, t);
+          drawPlayerPixel(W * 0.34, H * 0.92, 1.45, P_POSES.idle, { t });
+          ctx.fillStyle = 'rgba(7, 10, 18, 0.62)';
+          ctx.fillRect(0, 0, W, H);
+
+          const fade = Math.min(1, t * 2);
+          ctx.save();
+          ctx.globalAlpha = fade;
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '800 15px Segoe UI, sans-serif';
+          ctx.fillText('BROWSER REFLEX & TIMING TRAINER', W / 2, H * 0.38);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 54px Segoe UI, sans-serif';
+          ctx.shadowColor = 'rgba(56, 189, 248, 0.45)';
+          ctx.shadowBlur = 24;
+          ctx.fillText('DOJO DODGE & PARRY', W / 2, H * 0.50);
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '700 20px Segoe UI, sans-serif';
+          ctx.fillText('A 2-BUTTON GAME FOR PRACTICING DODGE & PARRY TIMING', W / 2, H * 0.60);
+          ctx.restore();
+
+          // Diagonal slash wipe at 0.9s
+          if (t > 0.85 && t < 1.35) {
+            ctx.save();
+            ctx.globalAlpha = 1 - (t - 0.85) * 2;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 10;
+            ctx.shadowColor = '#ffffff';
+            ctx.shadowBlur = 24;
+            ctx.beginPath();
+            ctx.moveTo(W * 0.82, H * 0.22);
+            ctx.lineTo(W * 0.18, H * 0.78);
+            ctx.stroke();
+            ctx.restore();
+          }
+          drawLetterbox();
+        }
+        // SCENE 2: MODE 1 THIRD-PERSON — PARRY & DODGE (2.8 - 7.3s)
+        else if (t < 7.3) {
+          const lt = t - 2.8;
+          const shake = (lt > 1.28 && lt < 1.48) ? (Math.random() - 0.5) * 14 : 0;
+          ctx.save();
+          ctx.translate(shake, shake * 0.6);
+          drawTPBackground();
+
+          let ePose = E_POSES.idle, eX = W * 0.53, eY = H * 0.58, eS = 0.78, sig = null, flare = null;
+          let pPose = P_POSES.idle, pX = W * 0.36, pY = H * 0.90, pParry = false, pDodge = false;
+
+          if (lt < 0.85) {
+            ePose = mix(E_POSES.idle, E_POSES.overhead, lt / 0.85);
+          } else if (lt < 1.3) {
+            ePose = E_POSES.overhead; sig = '#ffffff'; flare = ['#ffffff', '255,255,255'];
+          } else if (lt < 1.9) {
+            ePose = E_POSES.stunned; eY = H * 0.55; eS = 0.72;
+            pPose = P_POSES.parry; pX = W * 0.40; pParry = true;
+          } else if (lt < 2.75) {
+            ePose = mix(E_POSES.idle, E_POSES.crouch, (lt - 1.9) / 0.85);
+          } else if (lt < 3.2) {
+            ePose = E_POSES.crouch; sig = '#ff3b4e'; flare = ['#ff3b4e', '255,59,78'];
+          } else if (lt < 4.0) {
+            ePose = E_POSES.thrust; eX = W * 0.46; eY = H * 0.74; eS = 1.22; sig = '#ff3b4e';
+            pPose = P_POSES.dodge; pX = W * 0.21; pDodge = true;
+          }
+
+          drawEnemyPixel(eX, eY, eS, ePose, sig, t);
+          if (flare) drawLightFlare(eX + 18, eY - 140 * eS, flare[0], flare[1], 1.1);
+          if (pDodge) {
+            drawPlayerPixel(W * 0.34, pY, 1.45, P_POSES.dodge, { alpha: 0.4, tint: '#38bdf8', t });
+            drawPlayerPixel(W * 0.28, pY, 1.45, P_POSES.dodge, { alpha: 0.25, tint: '#38bdf8', t });
+          }
+          drawPlayerPixel(pX, pY, 1.45, pPose, { parryArc: pParry, t });
+
+          ctx.textAlign = 'center';
+          if (lt > 0.7 && lt < 1.3) {
+            ctx.fillStyle = '#e2e8f0'; ctx.font = '800 18px Segoe UI, sans-serif';
+            ctx.fillText('WHITE FLASH AT PEAK  →  PRESS PARRY', W * 0.5, H * 0.20);
+          } else if (lt >= 1.3 && lt < 2.1) {
+            ctx.fillStyle = '#ffffff'; ctx.font = '900 32px Segoe UI, sans-serif';
+            ctx.fillText('PARRY! (84ms)', W * 0.5, H * 0.32);
+          } else if (lt > 2.6 && lt < 3.2) {
+            ctx.fillStyle = '#ff6b7a'; ctx.font = '800 18px Segoe UI, sans-serif';
+            ctx.fillText('RED FLASH AT PEAK  →  PRESS DODGE', W * 0.5, H * 0.20);
+          } else if (lt >= 3.2 && lt < 4.0) {
+            ctx.fillStyle = '#38bdf8'; ctx.font = '900 32px Segoe UI, sans-serif';
+            ctx.fillText('DODGE!', W * 0.38, H * 0.32);
+          }
+          ctx.restore();
+          drawLetterbox('MODE 1: THIRD-PERSON  •  REACT TO WHITE (PARRY) & RED (DODGE) LIGHT SIGNALS');
+        }
+        // SCENE 3: MODE 2 ISOMETRIC — PURE ANIMATION READING (7.3 - 11.9s)
+        else if (t < 11.9) {
+          const lt = t - 7.3;
+          const shake = (lt > 1.38 && lt < 1.56) ? (Math.random() - 0.5) * 12 : 0;
+          ctx.save();
+          ctx.translate(shake, shake * 0.6);
+          drawIsoBackground();
+
+          let ePose = E_POSES.idle, eX = W * 0.64, eY = H * 0.54, pPose = P_POSES.idle, pX = W * 0.34, pY = H * 0.66;
+          let pParry = false, pDodge = false;
+
+          if (lt < 0.9) {
+            ePose = mix(E_POSES.idle, E_POSES.overhead, lt / 0.9);
+          } else if (lt < 1.4) {
+            ePose = E_POSES.overhead;
+          } else if (lt < 2.1) {
+            ePose = E_POSES.stunned; eX = W * 0.68;
+            pPose = P_POSES.parry; pX = W * 0.38; pParry = true;
+          } else if (lt < 2.95) {
+            ePose = mix(E_POSES.idle, E_POSES.crouch, (lt - 2.1) / 0.85);
+          } else if (lt < 3.35) {
+            ePose = E_POSES.crouch;
+          } else if (lt < 4.3) {
+            ePose = E_POSES.thrust; eX = W * 0.48; eY = H * 0.60;
+            pPose = P_POSES.dodge; pX = W * 0.23; pY = H * 0.72; pDodge = true;
+          }
+
+          drawEnemyPixel(eX, eY, 0.96, ePose, null, t);
+          if (pDodge) drawPlayerPixel(W * 0.33, H * 0.66, 1.0, P_POSES.dodge, { alpha: 0.42, tint: '#38bdf8', t });
+          drawPlayerPixel(pX, pY, 1.0, pPose, { parryArc: pParry, t });
+
+          ctx.textAlign = 'center';
+          if (lt > 0.35 && lt < 1.4) {
+            ctx.fillStyle = '#e2e8f0'; ctx.font = '800 18px Segoe UI, sans-serif';
+            ctx.fillText('HIGH OVERHEAD STANCE  →  PARRY', W * 0.5, H * 0.20);
+          } else if (lt >= 1.4 && lt < 2.1) {
+            ctx.fillStyle = '#ffffff'; ctx.font = '900 32px Segoe UI, sans-serif';
+            ctx.fillText('PARRY!', W * 0.5, H * 0.28);
+          } else if (lt > 2.4 && lt < 3.35) {
+            ctx.fillStyle = '#ff6b7a'; ctx.font = '800 18px Segoe UI, sans-serif';
+            ctx.fillText('LOW CROUCHED STANCE  →  DODGE', W * 0.5, H * 0.20);
+          } else if (lt >= 3.35 && lt < 4.3) {
+            ctx.fillStyle = '#38bdf8'; ctx.font = '900 32px Segoe UI, sans-serif';
+            ctx.fillText('DODGE!', W * 0.38, H * 0.28);
+          }
+          ctx.restore();
+          drawLetterbox('MODE 2: ISOMETRIC  •  NO LIGHT SIGNALS, READ THE ENEMY STANCE');
+        }
+        // SCENE 4: FEATURES CARD (11.9 - 14.3s)
+        else if (t < 14.3) {
+          drawIsoBackground();
+          ctx.fillStyle = 'rgba(7, 10, 18, 0.78)';
+          ctx.fillRect(0, 0, W, H);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = '900 28px Segoe UI, sans-serif';
+          ctx.fillText('HOW THE TRAINING WORKS', W / 2, H * 0.28);
+
+          const items = [
+            'Adjustable Parry Window (0.10 – 0.60s) Synced to Attack Speed',
+            'Custom Keybinds & Infinite HP Practice Mode',
+            'Faster Attacks Each Level + Bonus +1 HP on Level Up',
+            'Tracks Top Score, Last Score & Parry Timing (ms)',
+          ];
+          ctx.font = '700 20px Segoe UI, sans-serif';
+          items.forEach((txt, idx) => {
+            const appear = Math.min(1, Math.max(0, (t - 11.9 - idx * 0.28) * 3));
+            ctx.save();
+            ctx.globalAlpha = appear;
+            ctx.fillStyle = '#e8edf7';
+            ctx.fillText('✦  ' + txt, W / 2, H * 0.42 + idx * 44);
+            ctx.restore();
+          });
+          drawLetterbox('DOJO DODGE & PARRY');
+        }
+        // SCENE 5: OUTRO CTA (14.3 - 16.5s)
+        else {
+          drawTPBackground();
+          drawEnemyPixel(W * 0.55, H * 0.60, 0.82, E_POSES.overhead, '#ffffff', t);
+          drawPlayerPixel(W * 0.36, H * 0.90, 1.42, P_POSES.parry, { parryArc: true, t });
+          ctx.fillStyle = 'rgba(7, 10, 18, 0.66)';
+          ctx.fillRect(0, 0, W, H);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 50px Segoe UI, sans-serif';
+          ctx.fillText('DOJO DODGE & PARRY', W / 2, H * 0.46);
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '800 22px Segoe UI, sans-serif';
+          ctx.fillText('A SIMPLE BROWSER DOJO FOR MASTERING DODGE & PARRY', W / 2, H * 0.58);
+          drawLetterbox();
+        }
+
+        // Draw active particles on top
+        for (const p of particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life / p.max);
+          ctx.fillStyle = p.col;
+          ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+          ctx.restore();
+        }
+      }
+
+      function startPlayback(withRecording = false) {
+        initAudio();
+        playCover.classList.add('hidden');
+        t = 0;
+        particles = [];
+        firedCues.clear();
+        playing = true;
+
+        if (withRecording) {
+          if (typeof MediaRecorder === 'undefined') {
+            statusText.textContent = 'Your browser does not support automatic video recording.';
+          } else {
+            const videoStream = canvas.captureStream(60);
+            const combined = new MediaStream([
+              ...videoStream.getVideoTracks(),
+              ...(audioDest ? audioDest.stream.getAudioTracks() : []),
+            ]);
+            recChunks = [];
+            const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+              ? 'video/webm;codecs=vp9,opus'
+              : 'video/webm';
+            recorder = new MediaRecorder(combined, { mimeType: mime });
+            recorder.ondataavailable = (e) => { if (e.data.size > 0) recChunks.push(e.data); };
+            recorder.onstop = () => {
+              const blob = new Blob(recChunks, { type: 'video/webm' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'Dojo-Dodge-Parry-Trailer.webm';
+              a.click();
+              URL.revokeObjectURL(url);
+              statusText.textContent = 'Trailer video (.webm) downloaded!';
+              recorder = null;
+            };
+            recorder.start();
+            statusText.textContent = 'Recording trailer (16.5 seconds)... please wait until finished.';
+          }
+        } else {
+          statusText.textContent = 'Playing trailer...';
+        }
+      }
+
+      function loop(ts) {
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        if (playing) {
+          t += dt;
+          progressFill.style.width = `${Math.min(100, (t / DURATION) * 100)}%`;
+          if (t >= DURATION) {
+            t = DURATION;
+            playing = false;
+            if (recorder && recorder.state === 'recording') {
+              recorder.stop();
+            } else {
+              statusText.textContent = 'Trailer finished. Click Replay or Play Now!';
+            }
+          }
+        }
+        renderTrailer(dt);
+        requestAnimationFrame(loop);
+      }
+
+      btnPlay.addEventListener('click', () => startPlayback(false));
+      btnReplay.addEventListener('click', () => startPlayback(false));
+      btnRecord.addEventListener('click', () => startPlayback(true));
+      btnExport.addEventListener('click', () => startPlayback(true));
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
