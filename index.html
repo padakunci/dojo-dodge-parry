@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Dojo Dodge &amp; Parry</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="title-group">
+        <h1>DOJO DODGE &amp; PARRY</h1>
+        <span id="subtitleText" class="subtitle"><strong class="txt-red">RED</strong> Signal = Dodge &bull; <strong class="txt-white">WHITE</strong> Signal = Parry</span>
+      </div>
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">LEVEL</span>
+          <span id="hudLevel" class="stat-value">1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">COMBO</span>
+          <span id="hudCombo" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span id="hudScore" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">TOP SCORE</span>
+          <span id="hudTopScore" class="stat-value top-score">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">LAST SCORE</span>
+          <span id="hudLastScore" class="stat-value last-score">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">HP</span>
+          <span id="hudHp" class="stat-value hp-hearts">♥♥♥♥♥</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="gameCanvas" width="900" height="460"></canvas>
+
+      <!-- Overlay Menu / Game Over -->
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <h2 id="overlayTitle">TRAINING DOJO</h2>
+          <p id="overlayDesc">
+            Sharpen your reflexes and timing with just 2 buttons.<br />
+            Enemy flashes <span class="badge badge-red">RED SIGNAL</span> for <strong>DODGE</strong> and
+            <span class="badge badge-white">WHITE SIGNAL</span> for <strong>PARRY</strong>.<br />
+            Higher levels mean faster, more relentless attacks!
+          </p>
+
+          <div id="summaryStats" class="summary-stats hidden">
+            <div><span>Level Reached</span><strong id="sumLevel">1</strong></div>
+            <div><span>Final Score</span><strong id="sumScore">0</strong></div>
+            <div><span>Top Score</span><strong id="sumTopScore">0</strong></div>
+            <div><span>Last Score</span><strong id="sumLastScore">0</strong></div>
+            <div><span>Best Combo</span><strong id="sumBestCombo">0</strong></div>
+            <div><span>Accuracy</span><strong id="sumAccuracy">0%</strong></div>
+          </div>
+
+          <div class="overlay-actions">
+            <button id="btnStart" class="btn-primary">START TRAINING</button>
+            <a href="trailer.html" class="btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;">▶ Watch Trailer</a>
+          </div>
+          <p class="hint">Press <kbd id="hintDodgeKey">A</kbd> to Dodge &bull; <kbd id="hintParryKey">D</kbd> to Parry</p>
+        </div>
+      </div>
+    </main>
+
+    <!-- 2 Main Buttons -->
+    <section class="controls-bar">
+      <button id="btnDodge" class="action-btn btn-dodge" type="button">
+        <span id="dodgeKeyLabel" class="action-key">A</span>
+        <span class="action-name">DODGE</span>
+        <span class="action-sub">For Red Signal / Low Thrust</span>
+      </button>
+
+      <button id="btnParry" class="action-btn btn-parry" type="button">
+        <span id="parryKeyLabel" class="action-key">D</span>
+        <span class="action-name">PARRY</span>
+        <span class="action-sub">For White Signal / High Cleave</span>
+      </button>
+    </section>
+
+    <!-- Settings -->
+    <section class="settings-bar">
+      <div class="setting-item compact mode-group">
+        <span class="setting-title">Game Mode</span>
+        <div class="mode-switch">
+          <button id="btnMode1" class="mode-btn active" type="button">Mode 1: Third-Person</button>
+          <button id="btnMode2" class="mode-btn" type="button">Mode 2: Isometric</button>
+        </div>
+      </div>
+
+      <div class="setting-item">
+        <label for="parryWindowSlider">
+          Parry Window: <strong id="parryWindowValue">0.25 s</strong>
+        </label>
+        <input
+          id="parryWindowSlider"
+          type="range"
+          min="0.10"
+          max="0.60"
+          step="0.01"
+          value="0.25"
+        />
+        <div class="range-ticks">
+          <span>0.10 s (Hard)</span>
+          <span>0.35 s</span>
+          <span>0.60 s (Easy)</span>
+        </div>
+      </div>
+
+      <div class="setting-item compact keybind-group">
+        <span class="setting-title">Keyboard Controls</span>
+        <div class="keybind-row">
+          <button id="btnBindDodge" class="btn-keybind keybind-dodge" type="button">
+            <span>Dodge:</span> <kbd id="bindDodgeText">A</kbd>
+          </button>
+          <button id="btnBindParry" class="btn-keybind keybind-parry" type="button">
+            <span>Parry:</span> <kbd id="bindParryText">D</kbd>
+          </button>
+        </div>
+      </div>
+
+      <div class="setting-item compact">
+        <label class="toggle-label">
+          <input id="chkPracticeMode" type="checkbox" />
+          <span>Practice Mode (Infinite HP)</span>
+        </label>
+        <label class="toggle-label">
+          <input id="chkSound" type="checkbox" checked />
+          <span>Sound Effects</span>
+        </label>
+      </div>
+
+      <div class="setting-item compact buttons-group">
+        <button id="btnPause" class="btn-secondary" type="button">Pause</button>
+        <button id="btnReset" class="btn-secondary" type="button">Reset</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
